@@ -1,0 +1,9 @@
+[worker.oci]
+  max-parallelism = 1
+  gc = true
+  reservedSpace = "2GB"
+  maxUsedSpace = "14GB"
+  minFreeSpace = "8GB"
+
+[registry."127.0.0.1:5555"]
+  http = true

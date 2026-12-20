@@ -145,3 +145,31 @@ func TestGeneratedDeployYAMLIncludesSecretsAndStorage(t *testing.T) {
 		t.Fatalf("unexpected volumes: %#v", volumes)
 	}
 }
+
+func TestTestServerLimits(t *testing.T) {
+	for _, tc := range []struct{ host, app, limit, reservation string }{
+		{"agustos-test", "iesdesk-test", "1152m", "704m"},
+		{"agustos-test", "pataraz-test", "768m", "448m"},
+		{"other", "iesdesk-test", "", ""},
+		{"agustos-test", "other", "", ""},
+	} {
+		t.Run(tc.host+"/"+tc.app, func(t *testing.T) {
+			c := kamalDeployConfig{Service: tc.app, Servers: map[string]kamalServer{"web": {Options: kamalServerOptions{Init: true}}}, Volumes: []string{"data:/data"}, Env: &kamalEnv{Secret: []string{"EXAMPLE"}}}
+			applyTestLimits(tc.host, &c)
+			o := c.Servers["web"].Options
+			if !o.Init || o.Memory != tc.limit || o.Reservation != tc.reservation {
+				t.Fatalf("options %+v", o)
+			}
+			if c.Volumes[0] != "data:/data" || c.Env.Secret[0] != "EXAMPLE" {
+				t.Fatal("lost existing configuration")
+			}
+			if tc.limit == "1152m" {
+				if len(c.Volumes) != 2 || c.Env.Clear["RAILS_MAX_THREADS"] != "3" || c.Env.Clear["SOLID_QUEUE_CONFIG"] != "/rails/config/test-server-queue.yml" {
+					t.Fatal("missing queue settings")
+				}
+			} else if len(c.Volumes) != 1 || c.Env.Clear != nil {
+				t.Fatal("unexpected queue settings")
+			}
+		})
+	}
+}
