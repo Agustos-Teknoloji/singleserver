@@ -138,7 +138,6 @@ if [ "${SINGLESERVER_TEST_BUILDER:-}" = agustos-test ]; then
         if (stage == "engine" || stage == "view-engine") {
           print "ARG CARGO_BUILD_JOBS=1"
           print "ARG CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1"
-          print "ARG CARGO_PROFILE_RELEASE_LTO=false"
           rust[stage] = 1
         }
       }

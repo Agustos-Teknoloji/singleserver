@@ -53,9 +53,10 @@ an exit trap.
 
 Single Server gives Kamal a temporary Dockerfile for the two test apps.
 It adds stage-specific ARG defaults for one Bundler job and, in each
-IESDesk Rust stage, one Cargo job and one release codegen unit. It also
-turns off full release LTO to reduce linker memory. Both IESDesk release
-profiles already specify one codegen unit. Keep job flags out of the build
+IESDesk Rust stage, one Cargo job and one release codegen unit. Both
+IESDesk release profiles already specify one codegen unit. Keep their fat
+LTO setting because the proof build ID depends on the binary bytes.
+Keep job flags out of the build
 commands because explicit command-line flags can override these defaults.
 
 The largest individual compiler RSS observed was 2095 MiB. That leaves
