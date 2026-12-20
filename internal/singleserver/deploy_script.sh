@@ -18,12 +18,19 @@ sha="$SINGLESERVER_SHA"
 app_name="$SINGLESERVER_APP_NAME"
 env_file="$SINGLESERVER_ENV_FILE"
 remote_url="https://x-access-token:${SINGLESERVER_GITHUB_TOKEN}@github.com/${repo}.git"
+test_dockerfile=""
 generated_deploy_file=""
 generated_dockerfile_file=""
 generated_dockerignore_file=""
 dockerignore_backup_file=""
 
 cleanup() {
+  if [ "${test_builder_started:-}" = yes ]; then
+    docker buildx stop agustos-test || echo "Could not stop test builder" >&2
+  fi
+  if [ -n "${test_dockerfile:-}" ]; then
+    rm -f "$test_dockerfile"
+  fi
   if [ -n "$generated_deploy_file" ]; then
     rm -f "$generated_deploy_file"
     rmdir config 2>/dev/null || true
@@ -108,6 +115,56 @@ if docker ps -a --format '{{.Names}}' | grep -Eq "^${app_name}-"; then
   kamal_command=redeploy
 else
   kamal_command=setup
+fi
+
+# The docker driver leaves builder selection to Buildx. Refuse a missing
+# or uncapped builder before Kamal starts the build.
+if [ "${SINGLESERVER_TEST_BUILDER:-}" = agustos-test ]; then
+  [ "$(hostname)" = agustos-test ] || exit 1
+  # Docker ignores undeclared build arguments. Declare defaults inside
+  # each build stage of a temporary copy, outside COPY . and the Git index.
+  # The final runtime stage does not inherit these arguments.
+  if [ "$deploy_config_source" = generated ] &&
+     { [ "$app_name" = iesdesk-test ] || [ "$app_name" = pataraz-test ]; }; then
+    test_dockerfile=.git/singleserver-test.Dockerfile
+    awk -v app="$app_name" '
+      {print}
+      toupper($1) == "FROM" && toupper($(NF-1)) == "AS" {
+        stage = tolower($NF)
+        if (stage == "build") {
+          print "ARG BUNDLE_JOBS=1"
+          ruby_stage = 1
+        }
+        if (stage == "engine" || stage == "view-engine") {
+          print "ARG CARGO_BUILD_JOBS=1"
+          print "ARG CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1"
+          rust[stage] = 1
+        }
+      }
+      END {
+        if (!ruby_stage || (app == "iesdesk-test" && (!rust["engine"] || !rust["view-engine"]))) {
+          print "Expected test build stages missing from Dockerfile" > "/dev/stderr"
+          exit 1
+        }
+      }
+    ' Dockerfile > "$test_dockerfile"
+  fi
+  if [ "$app_name" = iesdesk-test ]; then
+    test -s /etc/singleserver/test-server-queue.yml
+  fi
+  # Leave 512 MiB for the host even if the builder fills its cgroup.
+  if ! awk '/^MemAvailable:/ {ok = $2 >= 3328 * 1024} END {exit !ok}' /proc/meminfo; then
+    echo "Less than 3328 MiB available before test build" >&2
+    exit 1
+  fi
+  export BUILDX_BUILDER=agustos-test
+  test_builder_started=yes
+  docker buildx inspect "$BUILDX_BUILDER" --bootstrap >/dev/null
+  limit=$(docker inspect --format '{{.HostConfig.Memory}}' buildx_buildkit_agustos-test0)
+  if [ "$limit" != 2952790016 ]; then
+    echo "Expected a 2816 MiB test builder" >&2
+    exit 1
+  fi
 fi
 
 GITHUB_SHA="$sha" kamal "$kamal_command" -q

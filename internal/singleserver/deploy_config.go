@@ -2,6 +2,7 @@ package singleserver
 
 import (
 	"bytes"
+	"os"
 	"runtime"
 
 	"gopkg.in/yaml.v3"
@@ -30,8 +31,10 @@ type kamalServer struct {
 }
 
 type kamalServerOptions struct {
-	Init        bool `yaml:"init"`
-	StopTimeout int  `yaml:"stop-timeout"`
+	Memory      string `yaml:"memory,omitempty"`
+	Reservation string `yaml:"memory-reservation,omitempty"`
+	Init        bool   `yaml:"init"`
+	StopTimeout int    `yaml:"stop-timeout"`
 }
 
 type kamalSSH struct {
@@ -46,10 +49,11 @@ type kamalRegistry struct {
 }
 
 type kamalBuilder struct {
-	Arch    string `yaml:"arch"`
-	Local   bool   `yaml:"local"`
-	Driver  string `yaml:"driver"`
-	Context string `yaml:"context"`
+	Dockerfile string `yaml:"dockerfile,omitempty"`
+	Arch       string `yaml:"arch"`
+	Local      bool   `yaml:"local"`
+	Driver     string `yaml:"driver"`
+	Context    string `yaml:"context"`
 }
 
 type kamalProxy struct {
@@ -72,7 +76,8 @@ type kamalProxyHealthcheck struct {
 }
 
 type kamalEnv struct {
-	Secret []string `yaml:"secret,omitempty"`
+	Clear  map[string]string `yaml:"clear,omitempty"`
+	Secret []string          `yaml:"secret,omitempty"`
 }
 
 func GeneratedDeployYAML(app AppConfig) ([]byte, error) {
@@ -133,6 +138,11 @@ func GeneratedDeployYAML(app AppConfig) ([]byte, error) {
 	if app.Storage != nil {
 		config.Volumes = []string{app.Storage.Path + ":" + app.Storage.Mount}
 	}
+	host, err := os.Hostname()
+	if err != nil {
+		return nil, err
+	}
+	applyTestLimits(host, &config)
 
 	var buf bytes.Buffer
 	encoder := yaml.NewEncoder(&buf)
@@ -153,4 +163,30 @@ func appWithServerSecrets(app AppConfig) (AppConfig, error) {
 	}
 	app.SecretEnvKeys = keys
 	return app, nil
+}
+
+// Keep this policy local to the small Arm test host. Both apps also use
+// Single Server on other hosts.
+func applyTestLimits(host string, config *kamalDeployConfig) {
+	if host != "agustos-test" {
+		return
+	}
+	web := config.Servers["web"]
+	switch config.Service {
+	case "iesdesk-test":
+		web.Options.Memory, web.Options.Reservation = "1152m", "704m"
+		if config.Env == nil {
+			config.Env = &kamalEnv{}
+		}
+		// One queue thread needs three database connections. Rails uses the
+		// Puma thread count for the connection pool too.
+		config.Env.Clear = map[string]string{"RAILS_MAX_THREADS": "3", "SOLID_QUEUE_CONFIG": "/rails/config/test-server-queue.yml"}
+		config.Volumes = append(config.Volumes, "/etc/singleserver/test-server-queue.yml:/rails/config/test-server-queue.yml:ro")
+	case "pataraz-test":
+		web.Options.Memory, web.Options.Reservation = "768m", "448m"
+	default:
+		return
+	}
+	config.Builder.Dockerfile = ".git/singleserver-test.Dockerfile"
+	config.Servers["web"] = web
 }
