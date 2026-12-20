@@ -156,6 +156,9 @@ func TestTestServerLimits(t *testing.T) {
 		t.Run(tc.host+"/"+tc.app, func(t *testing.T) {
 			c := kamalDeployConfig{Service: tc.app, Servers: map[string]kamalServer{"web": {Options: kamalServerOptions{Init: true}}}, Volumes: []string{"data:/data"}, Env: &kamalEnv{Secret: []string{"EXAMPLE"}}}
 			applyTestLimits(tc.host, &c)
+			if (c.Builder.Dockerfile == ".git/singleserver-test.Dockerfile") != (tc.limit != "") {
+				t.Fatal("incorrect test Dockerfile selection")
+			}
 			o := c.Servers["web"].Options
 			if !o.Init || o.Memory != tc.limit || o.Reservation != tc.reservation {
 				t.Fatalf("options %+v", o)

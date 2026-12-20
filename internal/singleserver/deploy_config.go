@@ -49,10 +49,11 @@ type kamalRegistry struct {
 }
 
 type kamalBuilder struct {
-	Arch    string `yaml:"arch"`
-	Local   bool   `yaml:"local"`
-	Driver  string `yaml:"driver"`
-	Context string `yaml:"context"`
+	Dockerfile string `yaml:"dockerfile,omitempty"`
+	Arch       string `yaml:"arch"`
+	Local      bool   `yaml:"local"`
+	Driver     string `yaml:"driver"`
+	Context    string `yaml:"context"`
 }
 
 type kamalProxy struct {
@@ -186,5 +187,6 @@ func applyTestLimits(host string, config *kamalDeployConfig) {
 	default:
 		return
 	}
+	config.Builder.Dockerfile = ".git/singleserver-test.Dockerfile"
 	config.Servers["web"] = web
 }

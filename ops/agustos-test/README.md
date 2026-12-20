@@ -38,3 +38,27 @@ deploys use the original settings. The dedicated builder stays stopped.
 ```sh
 ssh agustos-test 'test "$(hostname)" = agustos-test && mv /usr/local/bin/singleserver.before-memory /usr/local/bin/singleserver && systemctl restart singleserver'
 ```
+
+## Repeat installation
+
+Run the installer again after an interruption or rollback. It checks the
+existing builder's memory, CPU, network and parallelism before reuse. The
+24 GiB check applies only when creating a builder. Leave the default cache
+alone on repeat runs. The installer preserves the original backup until
+rollback consumes it. It skips the restart when the installed and running
+binaries both match. Each SSH transfer uses a temporary directory with
+an exit trap.
+
+## Compiler settings
+
+Single Server gives Kamal a temporary Dockerfile for the two test apps.
+It adds stage-specific ARG defaults for one Bundler job and, in each
+IESDesk Rust stage, one Cargo job and one release codegen unit. It also
+turns off full release LTO to reduce linker memory. Both IESDesk release
+profiles already specify one codegen unit. Keep job flags out of the build
+commands because explicit command-line flags can override these defaults.
+
+The largest individual compiler RSS observed was 2095 MiB. That leaves
+721 MiB of the 2816 MiB cap for BuildKit, Cargo, cache and other usage at
+that instant. This is an estimate. Check the first cold build for cgroup
+OOMs and record its peak before changing the cap.
