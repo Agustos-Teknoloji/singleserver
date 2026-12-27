@@ -129,7 +129,16 @@ func (m *DeployManager) runKamal(req DeployRequest, token string) (DeployTiming,
 	// process) to finish before the deploy timeout starts, then hold the
 	// registry shared while Kamal pushes. If the lock can't be taken the
 	// deploy still runs; retention, which needs it exclusively, will not.
-	if release, lockErr := acquireRegistryLock(false); lockErr != nil {
+	host, err := os.Hostname()
+	if err != nil {
+		return DeployTiming{}, err
+	}
+	// Serialize CLI and webhook deploys across apps on the test host.
+	limited := host == "agustos-test"
+	if release, lockErr := acquireRegistryLock(limited); lockErr != nil {
+		if limited {
+			return DeployTiming{}, lockErr
+		}
 		m.logger.Printf("[deploy:%s] %v; deploying without it", req.RunID, lockErr)
 	} else {
 		defer release()
@@ -154,6 +163,10 @@ func (m *DeployManager) runKamal(req DeployRequest, token string) (DeployTiming,
 		"SINGLESERVER_GENERATED_DOCKERFILE_SOURCE="+generatedDockerfile.Source,
 		"SINGLESERVER_ENV_FILE="+appEnvPath(req.App.Name),
 	)
+
+	if limited {
+		command.Env = append(command.Env, "SINGLESERVER_TEST_BUILDER=agustos-test")
+	}
 
 	var combined lockedBuffer
 	command.Stdout = &lineLogger{prefix: "[deploy:" + req.RunID + "] out: ", logger: m.logger, sink: &combined}
