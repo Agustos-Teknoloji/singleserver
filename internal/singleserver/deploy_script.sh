@@ -152,7 +152,9 @@ if [ "${SINGLESERVER_TEST_BUILDER:-}" = agustos-test ]; then
   if [ "$app_name" = iesdesk-test ]; then
     test -s /etc/singleserver/test-server-queue.yml
   fi
-  # Leave 512 MiB for the host even if the builder fills its cgroup.
+  # Keep the 3328 MiB threshold unchanged: idle MemAvailable on the 7.5 GiB host
+  # is about 3.9 GiB, so with the 3584 MiB builder the host margin before a build
+  # is smaller than 512 MiB.
   if ! awk '/^MemAvailable:/ {ok = $2 >= 3328 * 1024} END {exit !ok}' /proc/meminfo; then
     echo "Less than 3328 MiB available before test build" >&2
     exit 1
@@ -161,8 +163,8 @@ if [ "${SINGLESERVER_TEST_BUILDER:-}" = agustos-test ]; then
   test_builder_started=yes
   docker buildx inspect "$BUILDX_BUILDER" --bootstrap >/dev/null
   limit=$(docker inspect --format '{{.HostConfig.Memory}}' buildx_buildkit_agustos-test0)
-  if [ "$limit" != 2952790016 ]; then
-    echo "Expected a 2816 MiB test builder" >&2
+  if [ "$limit" != 3758096384 ]; then
+    echo "Expected a 3584 MiB test builder" >&2
     exit 1
   fi
 fi

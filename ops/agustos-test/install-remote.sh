@@ -16,14 +16,14 @@ else
   }
   echo "Creating the agustos-test builder"
   docker buildx create --name agustos-test --driver docker-container \
-    --driver-opt network=host --driver-opt memory=2816m --driver-opt cpuset-cpus=3 \
+    --driver-opt network=host --driver-opt memory=3584m --driver-opt cpuset-cpus=3 \
     --buildkitd-config "$PWD/buildkitd.toml" --bootstrap
 fi
 builder=buildx_buildkit_agustos-test0
 settings=$(docker inspect -f '{{.HostConfig.Memory}} {{.HostConfig.CpusetCpus}} {{.HostConfig.NetworkMode}}' "$builder")
-if [ "$settings" != "2952790016 3 host" ] ||
+if [ "$settings" != "3758096384 3 host" ] ||
    ! docker exec "$builder" grep -Eq '^[[:space:]]*max-parallelism[[:space:]]*=[[:space:]]*1[[:space:]]*$' /etc/buildkit/buildkitd.toml; then
-  echo "Incompatible builder. Expected 2816 MiB, CPU 3, host network and one BuildKit step. Check the builder before retrying." >&2
+  echo "Incompatible builder. Expected 3584 MiB, CPU 3, host network and one BuildKit step. Check the builder before retrying." >&2
   exit 1
 fi
 docker buildx stop agustos-test

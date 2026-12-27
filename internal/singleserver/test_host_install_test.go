@@ -28,7 +28,7 @@ docker() {
     "buildx inspect") test -e builder ;;
     "buildx create") test ! -e builder && touch builder ;;
     "buildx stop"|"exec buildx_buildkit_agustos-test0") return 0 ;;
-    "inspect -f") echo "2952790016 3 host" ;;
+    "inspect -f") echo "3758096384 3 host" ;;
     *) exit 2 ;;
   esac
 }

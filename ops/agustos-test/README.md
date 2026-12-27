@@ -25,7 +25,7 @@ ssh agustos-test 'free -m; docker stats --no-stream --format "{{.Name}} {{.MemUs
 ssh agustos-test 'docker inspect -f "{{.Name}} {{.HostConfig.Memory}} {{.HostConfig.MemoryReservation}}" $(docker ps -q --filter name=-test-web-); docker top $(docker ps -qf name=iesdesk-test-web) -eo pid,ppid,comm'
 ```
 
-Expect a 2816 MiB builder during builds, five IESDesk Ruby processes
+Expect a 3584 MiB builder during builds, five IESDesk Ruby processes
 after handover, and hard/soft limits of 1152/704 MiB for IESDesk and
 768/448 MiB for Pataraz. Check the kernel journal for further OOMs.
 The one test queue worker handles all queues in order. Long jobs can delay
@@ -60,6 +60,10 @@ Keep job flags out of the build
 commands because explicit command-line flags can override these defaults.
 
 The largest individual compiler RSS observed was 2095 MiB. That leaves
-721 MiB of the 2816 MiB cap for BuildKit, Cargo, cache and other usage at
+1489 MiB of the 3584 MiB cap for BuildKit, Cargo, cache and other usage at
 that instant. This is an estimate. Check the first cold build for cgroup
 OOMs and record its peak before changing the cap.
+
+On 27 Dec 2026, the builder cap was raised from 2816 MiB to 3584 MiB after
+the iesdesk 1.5.79 engine build needed about 2.83 GB. `agustos-test` already
+runs the 3584 MiB builder.
