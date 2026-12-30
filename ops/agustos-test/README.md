@@ -58,6 +58,9 @@ IESDesk release profiles already specify one codegen unit. Keep their fat
 LTO setting because the proof build ID depends on the binary bytes.
 Keep job flags out of the build
 commands because explicit command-line flags can override these defaults.
+IESDesk 1.5.92 and later take a ready-built engine package and compile no
+Rust, so their Dockerfile has no Rust stage. The deploy then adds the Bundler
+default only. A Dockerfile that compiles Rust without both stages still stops.
 
 The largest individual compiler RSS observed was 2095 MiB. That leaves
 1489 MiB of the 3584 MiB cap for BuildKit, Cargo, cache and other usage at

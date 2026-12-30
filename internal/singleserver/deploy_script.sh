@@ -129,6 +129,8 @@ if [ "${SINGLESERVER_TEST_BUILDER:-}" = agustos-test ]; then
     test_dockerfile=.git/singleserver-test.Dockerfile
     awk -v app="$app_name" '
       {print}
+      app == "iesdesk-test" && tolower($0) !~ /^[ \t]*#/ &&
+        tolower($0) ~ /(library\/|[ \t])rust:|cargo/ {compiles_rust = 1}
       toupper($1) == "FROM" && toupper($(NF-1)) == "AS" {
         stage = tolower($NF)
         if (stage == "build") {
@@ -142,7 +144,9 @@ if [ "${SINGLESERVER_TEST_BUILDER:-}" = agustos-test ]; then
         }
       }
       END {
-        if (!ruby_stage || (app == "iesdesk-test" && (!rust["engine"] || !rust["view-engine"]))) {
+        # IESDesk 1.5.92 and later take a ready-built engine package and
+        # compile no Rust. A Dockerfile that still does needs both stages.
+        if (!ruby_stage || (compiles_rust && (!rust["engine"] || !rust["view-engine"]))) {
           print "Expected test build stages missing from Dockerfile" > "/dev/stderr"
           exit 1
         }
